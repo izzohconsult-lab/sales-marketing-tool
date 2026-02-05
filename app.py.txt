@@ -1,0 +1,67 @@
+import pandas as pd
+import streamlit as st
+from openpyxl import load_workbook
+from openpyxl.styles import PatternFill
+from openpyxl.chart import BarChart, Reference
+
+st.set_page_config(page_title="Sales & Marketing Distribution Tool", layout="wide")
+
+st.title("📊 Sales & Marketing Distribution Management Tool")
+
+uploaded_file = st.file_uploader("Upload your Excel project file", type=["xlsx"])
+
+if uploaded_file:
+    df = pd.read_excel(uploaded_file)
+
+    st.subheader("Project Overview")
+    st.dataframe(df, use_container_width=True)
+
+    st.subheader("Quick Insights")
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.bar_chart(df.select_dtypes(include="number"))
+
+    with col2:
+        if "Status" in df.columns:
+            st.write(df["Status"].value_counts())
+
+    # Export styled Excel
+    output_file = "Styled_Sales_Marketing_Tool.xlsx"
+    df.to_excel(output_file, index=False)
+
+    wb = load_workbook(output_file)
+    ws = wb.active
+
+    status_colors = {
+        "Completed": "92D050",
+        "In Progress": "FFD966",
+        "Delayed": "FF6666"
+    }
+
+    if "Status" in df.columns:
+        status_col = df.columns.get_loc("Status") + 1
+        for row in range(2, ws.max_row + 1):
+            cell = ws.cell(row=row, column=status_col)
+            if cell.value in status_colors:
+                cell.fill = PatternFill(
+                    start_color=status_colors[cell.value],
+                    end_color=status_colors[cell.value],
+                    fill_type="solid"
+                )
+
+    # Add chart
+    chart = BarChart()
+    chart.title = "Sales / Distribution Performance"
+    data = Reference(ws, min_col=1, min_row=1, max_row=ws.max_row)
+    chart.add_data(data, titles_from_data=True)
+    ws.add_chart(chart, "H2")
+
+    wb.save(output_file)
+
+    with open(output_file, "rb") as f:
+        st.download_button(
+            label="📥 Download Styled Excel File",
+            data=f,
+            file_name=output_file
+        )
